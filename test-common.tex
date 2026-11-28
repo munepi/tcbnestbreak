@@ -8,6 +8,11 @@
 %% \TNBexpect{<boxes>}{<broken>}
 %%   At the end of the document, exactly <boxes> boxes have flowed and
 %%   at least <broken> of them are broken.
+%% \TNBtogether{<list>}
+%%   The boxes of the list start on the same page: each is the first
+%%   thing in the next one.  The list has numbers counted back from the
+%%   last box that has flowed (0 is this box, 1 the one before).  Logs
+%%   "TNB-TOGETHER OK: ..." or "TNB-TOGETHER NG: ...".
 %% \TNBfootnote{<text>}
 %%   \footnote{<text>} with a check that its text is on the page of
 %%   its mark (both pages are written to the .aux file at shipout).
@@ -64,8 +69,54 @@
     \iow_term:e { TNB-BOX~NG:~#1 }
   }
 
+\int_new:N \g__tnb_flow_int
+\seq_new:N \g__tnb_together_seq
+\tl_new:N \l__tnb_page_tl
 \AddToHookWithArguments { tcbnestbreak/flow }
-  { \iow_now:Ne \@auxout { \exp_not:N \TNB@h {#1} {#2} {#3} } }
+  {
+    \int_gset:Nn \g__tnb_flow_int {#1}
+    \iow_now:Ne \@auxout { \exp_not:N \TNB@h {#1} {#2} {#3} }
+  }
+\NewDocumentCommand \TNBtogether { m }
+  {
+    \seq_gput_right:Ne \g__tnb_together_seq
+      {
+        \clist_map_function:nN {#1} \__tnb_back:n
+      }
+  }
+\cs_new:Npn \__tnb_back:n #1
+  { { \int_eval:n { \g__tnb_flow_int - #1 } } }
+%% The page of the first frame of the box #1
+\cs_new:Npn \__tnb_first_page:n #1
+  {
+    \exp_args:Ne \tl_item:nn
+      { \seq_item:cn { g__tnb_frames_#1_seq } { 1 } } { 2 }
+  }
+%% #1: the numbers of the boxes, each in braces
+\cs_new_protected:Npn \__tnb_check_together:n #1
+  {
+    \tl_set:Ne \l__tnb_page_tl
+      { \exp_args:Ne \__tnb_first_page:n { \tl_head:n {#1} } }
+    \bool_set_true:N \l__tnb_ok_bool
+    \tl_map_inline:nn {#1}
+      {
+        \str_if_eq:eeF { \__tnb_first_page:n {##1} } { \l__tnb_page_tl }
+          { \bool_set_false:N \l__tnb_ok_bool }
+      }
+    \bool_if:NTF \l__tnb_ok_bool
+      {
+        \iow_term:e
+          { TNB-TOGETHER~OK:~\tl_to_str:n {#1}~start~on~p.\l__tnb_page_tl }
+      }
+      {
+        \bool_gset_true:N \g__tnb_ng_bool
+        \iow_term:e
+          {
+            TNB-TOGETHER~NG:~\tl_to_str:n {#1}~do~not~all~start~on~
+            p.\l__tnb_page_tl
+          }
+      }
+  }
 \AddToHookWithArguments { tcbnestbreak/frame }
   {
     \iow_shipout_e:Nn \@auxout
@@ -151,6 +202,8 @@
   {
     \int_step_function:nN { \g__tnb_max_int } \__tnb_check_one:n
     \int_step_function:nN { \g__tnb_note_int } \__tnb_check_note:n
+    \seq_map_inline:Nn \g__tnb_together_seq
+      { \__tnb_check_together:n {##1} }
     \tl_if_empty:NTF \g__tnb_expect_tl
       { \__tnb_ng:n { no~\token_to_str:N \TNBexpect } }
       { \exp_after:wN \__tnb_check_expect:nn \g__tnb_expect_tl }

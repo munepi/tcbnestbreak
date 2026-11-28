@@ -24,7 +24,14 @@
 %%   * boxes in an outer box that is not broken, one with a lower part;
 %%   * boxes with a lower part that are broken in the upper part and
 %%     in the lower part, one of the bicolor skin and with a text color
-%%     of the lower part.
+%%     of the lower part;
+%%   * a box that is the last thing in a box inside: of one line and
+%%     of the enhanced skin with a borderline, broken across pages, at
+%%     the end of the upper part and of the lower part, and four boxes
+%%     inside each other that end together;
+%%   * a box that is the first thing in a box inside, near the bottom
+%%     of a page (at several distances from it, \TNBchain): the two
+%%     boxes start on the same page.
 %%
 %% What to check:
 %%   * TNB-RESULT OK, and no error, warning or overfull box;
@@ -38,6 +45,29 @@
 \input{test-common}
 \newtcolorbox{note}[2][]{breakable, colback=orange!10,
   colframe=orange!70!black, title={#2}, #1}
+%% \TNBchain{<length>}: on a new page, an outer box whose text leaves
+%% about <length> of the page, then a box with a box and another box
+%% as the first things in it, the last one also at the start of the
+%% lower part
+\newcommand\TNBchain[1]{%
+  \newpage
+  \begin{tcolorbox}[breakable, title=Outer box: boxes that start together]
+  \vspace*{\dimexpr\textheight-#1\relax}
+  The bottom of the page is #1 away.
+  \begin{note}{The box around}
+  \begin{note}{A box, the first thing in it}
+  \begin{tcolorbox}[breakable, colback=white]
+  The innermost box. \TNBfiller{4}
+  \end{tcolorbox}
+  \TNBfiller{4}
+  \end{note}
+  \tcblower
+  \begin{note}{A box, the first thing in the lower part}
+  \TNBfiller{4}
+  \end{note}
+  \end{note}
+  \TNBtogether{0,2,3}
+  \end{tcolorbox}}
 \begin{document}
 \section*{Breakable boxes inside breakable boxes}
 
@@ -147,5 +177,53 @@ The lower part, with red text. \TNBfiller{120}
 \TNBfiller{8}
 \end{tcolorbox}
 
-\TNBexpect{12}{8}
+\begin{tcolorbox}[breakable, title=Outer box 5: a box at the end of a box]
+\TNBfiller{4}
+\begin{note}{Box 14}
+\TNBfiller{2}
+\begin{tcolorbox}[breakable, enhanced, colback=white,
+  colframe=blue!50!black, borderline west={6mm}{0pt}{blue!20}]
+Box 13, of one line, the last thing in box 14.
+\end{tcolorbox}
+\end{note}
+\TNBfiller{4}
+\begin{note}{Box 16}
+\TNBfiller{4}
+\begin{tcolorbox}[breakable, colback=green!10, title=Box 15]
+Start of box 15. \TNBfiller{120}
+End of box 15, the last thing in box 16.
+\end{tcolorbox}
+\end{note}
+\TNBfiller{4}
+\begin{tcolorbox}[breakable, colback=yellow!20, title=Box 19]
+The upper part.
+\begin{note}{Box 17, the last thing in the upper part}
+\TNBfiller{4}
+\end{note}
+\tcblower
+The lower part.
+\begin{note}{Box 18, the last thing in the lower part}
+\TNBfiller{4}
+\end{note}
+\end{tcolorbox}
+\begin{tcolorbox}[breakable, colback=red!10, title=Box 23]
+\begin{note}{Box 22}
+\begin{tcolorbox}[breakable, colback=cyan!10]
+\begin{tcolorbox}[breakable, colback=white]
+Box 20, of one line, in box 21: four boxes end here.
+\end{tcolorbox}
+\end{tcolorbox}
+\end{note}
+\end{tcolorbox}
+\TNBfiller{4}
+\end{tcolorbox}
+
+\TNBchain{70pt}
+\TNBchain{85pt}
+\TNBchain{100pt}
+\TNBchain{115pt}
+\TNBchain{130pt}
+\TNBchain{145pt}
+
+\TNBexpect{47}{10}
 \end{document}

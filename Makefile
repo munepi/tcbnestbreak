@@ -39,12 +39,14 @@ tcbnestbreak.pdf: tcbnestbreak.tex tcbnestbreak.sty
 	pdflatex -interaction=nonstopmode -halt-on-error $<
 
 ## Run the test suite ($(TNBVER)):
-##  * every test compiles without errors and without an overfull page
+##  * every test compiles without errors, without a warning of
+##    tcbnestbreak and without an overfull page
 ##  * TESTS: TNB-RESULT OK and no TNB-* NG: every box that flows has
 ##    its frames (unbroken, or first, middle, ..., last) on pages that
 ##    follow each other, with the segmentation in one of them if the
 ##    box has a lower part, and the frames are as high as what has
-##    flowed (see test-common.tex)
+##    flowed, and a box that is the first thing in a box inside starts
+##    on the page where that box starts (see test-common.tex)
 ##  * test-tate-*: vertical writing (tarticle, utarticle, ltjtarticle);
 ##    the same checks as in yoko
 ##  * PLAIN: test-plain.tex gives the same text (pdftotext -layout)
@@ -132,6 +134,7 @@ RUN = \
   if grep -q '^!' $$job.log; then echo "NG: error in $$job.log"; exit 1; fi; \
   if grep 'Overfull .vbox' $$job.log; then echo "NG: overfull page in $$job.log"; exit 1; fi; \
   if grep 'footnotenosplit Warning' $$job.log; then echo "NG: warning in $$job.log"; exit 1; fi; \
+  if grep 'tcbnestbreak Warning' $$job.log; then echo "NG: warning in $$job.log"; exit 1; fi; \
   fi
 
 ## Check the result of test-common.tex in $$job.log

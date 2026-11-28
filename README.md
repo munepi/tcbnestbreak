@@ -28,8 +28,8 @@ The inner box can have a title and a lower part (`\tcblower`), and it can be def
 
 ## How it works
 
-1. **The inner box flows.** Its content is typeset indented, as in a list (`\@totalleftmargin`, `\linewidth`, `\parshape`), and put line by line into the list of the box around it, with the space of its frame above and below. A TeX mark (`\marks` of a class of its own) is put at its start, at its end and between its upper and its lower part. tcolorbox then splits the outer box between these lines as usual.
-2. **The positions are measured.** Before a part of the outer box is drawn, a copy of the part is taken apart with `\vsplit ... to -1sp`, piece by piece. The heights of the pieces and of what is discarded between them (`\splitdiscards`) add up to the position of each mark.
+1. **The inner box flows.** Its content is typeset indented, as in a list (`\@totalleftmargin`, `\linewidth`, `\parshape`), and put line by line into the list of the box around it, with the space of its frame above and below. A TeX mark (`\marks`, of one class for each depth of nesting) is put at its start, at its end and between its upper and its lower part. tcolorbox then splits the outer box between these lines as usual.
+2. **The positions are measured.** Before a part of the outer box is drawn, a copy of the part is taken apart with `\vsplit ... to -1sp`, piece by piece. The heights of the pieces and of what is discarded between them (`\splitdiscards`) add up to the position of each mark. Where a box is the first or the last thing in the box around it, the list cannot be broken between the starts, or between the ends, of the two boxes, and their marks are in one piece. They are of different classes, so TeX gives each of them, and the height of the space between them is known.
 3. **The frames are drawn.** For each inner box in the part, tcolorbox draws the frame with the options of that box and without text: as an unbroken box, or as a first, middle or last part of the height that is needed, with the segmentation line if the part has it. The frames are put behind the text of the part.
 
 The text color of an inner box (`coltext`, `colupper`, `collower`) is set again at the top of the next part.
@@ -65,8 +65,8 @@ Copy `tcbnestbreak.sty` to your local TeX tree:
 
 `make test` compiles the tests with pdfLaTeX, XeLaTeX, LuaLaTeX, pLaTeX and upLaTeX (+ dvipdfmx). `make test TEXBIN=<directory of the binaries>` runs them with another TeX Live than the one in `PATH`; `PXPGFTATE=<directory>` (default: `../pxpgftate`) and `FNS=<directory>` (default: `../footnotenosplit`) are where pxpgftate and footnotenosplit are taken from if that TeX Live does not have them. The tests check:
 
-* no error and no overfull page;
-* `TNB-RESULT OK`: every box that flows has its frames (one `unbroken` frame, or a `first` frame, `middle` frames and a `last` frame) on pages that follow each other; a box with a lower part has the segmentation in exactly one frame, with frames of the upper part before it and of the lower part after it; and the frames together are as high as what has flowed (recorded through the hooks `tcbnestbreak/flow` and `tcbnestbreak/frame`; see `test-common.tex`);
+* no error, no warning of the package and no overfull page;
+* `TNB-RESULT OK`: every box that flows has its frames (one `unbroken` frame, or a `first` frame, `middle` frames and a `last` frame) on pages that follow each other; a box with a lower part has the segmentation in exactly one frame, with frames of the upper part before it and of the lower part after it; the frames together are as high as what has flowed; and a box that is the first thing in a box inside starts on the page where that box starts (recorded through the hooks `tcbnestbreak/flow` and `tcbnestbreak/frame`; see `test-common.tex`);
 * `test-plain`: the text of the PDF is the same with and without the package;
 * `test-footnote` (if tcbpagefootnote v1.4 or later is in `../tcbpagefootnote`, or in `TPF=<directory>`): every page footnote is on the page of its mark (`TNB-NOTE OK`), no footnote is split, and all footnote texts are in the PDF;
 * `test-tate`: the same checks as for `test-basic` and `test-footnote`, in tate;
@@ -74,7 +74,7 @@ Copy `tcbnestbreak.sty` to your local TeX tree:
 
 | Test | Engines | What it covers |
 |---|---|---|
-| `test-basic.tex` | pdflatex (also twocolumn), xelatex, lualatex (article, ltjsarticle), platex (jarticle, jsarticle), uplatex | boxes inside a box, three levels deep, broken across several pages; a list, a display and an ordinary box inside; a title, the enhanced skin, a text color, `\newtcolorbox`; a box as the first thing in the outer box, in an item, in the lower part; boxes with a lower part, broken in the upper and in the lower part, also of the bicolor skin; boxes that do not flow (in a minipage, in an unbreakable box); an outer box that is not broken |
+| `test-basic.tex` | pdflatex (also twocolumn), xelatex, lualatex (article, ltjsarticle), platex (jarticle, jsarticle), uplatex | boxes inside a box, three levels deep, broken across several pages; a list, a display and an ordinary box inside; a title, the enhanced skin, a text color, `\newtcolorbox`; a box as the first thing in the outer box, in an item, in the lower part; a box as the first thing in a box inside, near the bottom of a page; a box as the last thing in a box inside, also before `\tcblower`, and four boxes that end together; boxes with a lower part, broken in the upper and in the lower part, also of the bicolor skin; boxes that do not flow (in a minipage, in an unbreakable box); an outer box that is not broken |
 | `test-plain.tex` | pdflatex, lualatex, platex | documents without a box that flows: unchanged by the package |
 | `test-footnote.tex` | pdflatex, xelatex, lualatex, platex, uplatex; with footnotenosplit | with tcbpagefootnote: footnotes of the outer box and of the boxes inside, three levels deep, also in a title |
 | `test-tate.tex` | platex (tarticle), uplatex (utarticle), lualatex (ltjtarticle) | `test-basic.tex` and `test-footnote.tex` in tate, with pxpgftate for pLaTeX and upLaTeX |

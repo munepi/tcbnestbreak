@@ -54,13 +54,37 @@
 %%
 \RequirePackage{expl3}
 \ProvidesExplPackage{tcbnestbreak}
-  {2026/11/22}{0.2}{Breakable tcolorboxes inside breakable tcolorboxes}
+  {2026/11/29}{0.3}{Breakable tcolorboxes inside breakable tcolorboxes}
 
 \RequirePackage{tcolorbox}
 \tcbuselibrary{breakable,skins}
 
 %% The marks of the start (S<number>) and the end (E<number>) of a box
-\newmarks \c__tcbnestbreak_marks_int
+%% and of the place between its upper and its lower part (M<number>).
+%% There is one class of marks for each depth of nesting: the boxes in
+%% the content of a breakable box have the depth 1, the boxes in the
+%% content of these the depth 2, and so on (see 3.).  The class of a
+%% depth is allocated when the first box of this depth flows.
+\int_new:N \g__tcbnestbreak_depth_int
+\int_new:N \l__tcbnestbreak_depth_int
+\int_set:Nn \l__tcbnestbreak_depth_int { 1 }
+\cs_new_protected:Npn \__tcbnestbreak_marks_alloc:
+  {
+    \int_compare:nNnT
+      { \l__tcbnestbreak_depth_int } > { \g__tcbnestbreak_depth_int }
+      {
+        \int_gincr:N \g__tcbnestbreak_depth_int
+        \exp_args:Nc \newmarks
+          {
+            c__tcbnestbreak_marks_
+            \int_use:N \g__tcbnestbreak_depth_int _int
+          }
+        \__tcbnestbreak_marks_alloc:
+      }
+  }
+\__tcbnestbreak_marks_alloc:
+\cs_new:Npn \__tcbnestbreak_marks:n #1
+  { \int_use:c { c__tcbnestbreak_marks_ \int_eval:n {#1} _int } }
 %% The boxes that flow are numbered
 \int_new:N \g__tcbnestbreak_box_int
 \tl_new:N \l__tcbnestbreak_id_tl
@@ -72,6 +96,10 @@
 \bool_new:N \l__tcbnestbreak_flow_bool
 %% A frame is being drawn
 \bool_new:N \l__tcbnestbreak_frame_bool
+%% The box is the first thing in the content of a box that flows:
+%% that content starts with this penalty, which TeX takes as \nobreak
+\bool_new:N \l__tcbnestbreak_chain_bool
+\int_const:Nn \c__tcbnestbreak_start_int { 10001 }
 %% \@totalleftmargin where the box starts, the options of the box
 \dim_new:N \l__tcbnestbreak_left_dim
 \tl_new:N \l__tcbnestbreak_opts_tl
@@ -90,6 +118,7 @@
   {
     \__tcbnestbreak_vbox:nnn {#1} {#2} {#3}
     \bool_set_true:N \l__tcbnestbreak_top_bool
+    \int_set:Nn \l__tcbnestbreak_depth_int { 1 }
   }
 \AddToHook { cmd/@arrayparboxrestore/after }
   { \bool_set_false:N \l__tcbnestbreak_top_bool }
@@ -102,6 +131,15 @@
     \bool_set_eq:NN \l__tcbnestbreak_can_bool \l__tcbnestbreak_top_bool
     \bool_set_false:N \l__tcbnestbreak_flow_bool
     \dim_set_eq:NN \l__tcbnestbreak_left_dim \@totalleftmargin
+    \bool_set:Nn \l__tcbnestbreak_chain_bool
+      {
+        \bool_lazy_and_p:nn
+          { \mode_if_vertical_p: }
+          {
+            \int_compare_p:nNn
+              { \tex_lastpenalty:D } = { \c__tcbnestbreak_start_int }
+          }
+      }
   }
 \AddToHook { cmd/tcb@layer@inc/after }
   {
@@ -151,8 +189,10 @@
 %%    around it and indented as in a list (\@totalleftmargin,
 %%    \linewidth, \parshape): its lines go into the list of the box
 %%    around it as they are.
-%%    \nobreak keeps the color special at the start from being a
-%%    place where the list can be broken before the first line.
+%%    The penalty at the start (\c__tcbnestbreak_start_int) keeps the
+%%    color special from being a place where the list can be broken
+%%    before the first line, as \nobreak does.  A box that starts
+%%    right after it is the first thing in the content (see 1.).
 %%    #1: box, #2: width of the text, #3: color
 %% -----------------------------------------------------------------
 \cs_new:Npn \__tcbnestbreak_inset:N #1
@@ -177,12 +217,16 @@
     \parshape \@ne \@totalleftmargin \linewidth
     \@setpar { { \@@par } }
     \bool_set_true:N \l__tcbnestbreak_top_bool
-    \nobreak
+    \int_incr:N \l__tcbnestbreak_depth_int
+    \penalty \c__tcbnestbreak_start_int
   }
 
 %%    At the end, the glue and the penalties after the last line are
 %%    removed; the footnotes of the box (as in a minipage) are put
-%%    below, indented.
+%%    below, indented.  If a box that flows is the last thing of the
+%%    content, the penalty after its mark E is removed as well: the
+%%    list cannot be broken between the end of that box and the space
+%%    of the frame below of this one.
 \cs_new_protected:Npn \__tcbnestbreak_flowbox_end:
   {
     \par
@@ -214,6 +258,23 @@
 %%    before the mark S makes the mark the start of a piece, the
 %%    penalties after the marks M and E make them the end of a piece,
 %%    when the list is taken apart in 4.
+%%    If the box is the first thing in the content of a box that flows,
+%%    the glue of \kvtcb@beforebox is removed and there is no penalty
+%%    before the mark S: the list cannot be broken between the space
+%%    above (and the title) of the box around it and this box.  The
+%%    mark S is then in one piece with the mark S of the box around it,
+%%    or right after the piece with its mark M.
+%%    The penalty after the mark E is removed if the box is the last
+%%    thing in the content of a box that flows (see 2.): the mark E is
+%%    then in one piece with the space below and the mark E (or the
+%%    half of the space between the parts and the mark M) of the box
+%%    around it, and so on outwards.  TeX gives the first and the last
+%%    mark of a piece for each class of marks, and these marks are of
+%%    different classes: the marks are of the class of the depth of
+%%    the box.  The height between the start of the piece and such a
+%%    mark S is that of the spaces (and the titles) before it, the
+%%    height between such a mark E and the end of the piece that of the
+%%    spaces after it; these heights are saved for this.
 %%    What the frame needs is saved under the number of the box, and
 %%    the colors of its text as the colors tcbnestbreak@<number> and
 %%    tcbnestbreak@<number>@lower.
@@ -243,6 +304,25 @@
     \__tcbnestbreak_save:nn { layer } { \int_use:N \c@tcblayer }
     \__tcbnestbreak_save:nn { title }
       { \legacy_if:nT { tcb@hasTitle } { \tcb@h@title } }
+    \__tcbnestbreak_save:nn { top }
+      {
+        \dim_eval:n
+          {
+            \kvtcb@top@rule@stand + \kvtcb@boxsep + \kvtcb@top
+            + \legacy_if:nTF { tcb@hasTitle } { \tcb@h@padtitle } { 0pt }
+          }
+      }
+    \__tcbnestbreak_save:nn { end }
+      {
+        \dim_eval:n
+          { \kvtcb@bottom + \kvtcb@boxsep + \kvtcb@bottom@rule@stand }
+      }
+    \__tcbnestbreak_save:nn { seg }
+      {
+        \dim_eval:n
+          { \legacy_if:nTF { tcb@lowerspace } { \tcb@h@segment / 2 } { 0pt } }
+      }
+    \__tcbnestbreak_marks_alloc:
     \xglobal \colorlet { tcbnestbreak@ \l__tcbnestbreak_id_tl } { tcbcolupper }
     \xglobal \colorlet { tcbnestbreak@ \l__tcbnestbreak_id_tl @lower }
       { tcbcollower }
@@ -266,8 +346,17 @@
       { \legacy_if:nTF { tcb@lowerspace } { 1 } { 0 } }
     \kvtcb@beforebox
     \par
-    \penalty \legacy_if:nTF { @nobreak } { 9999 } { \z@ }
-    \tex_marks:D \c__tcbnestbreak_marks_int { S \l__tcbnestbreak_id_tl }
+    \bool_if:NT \l__tcbnestbreak_chain_bool
+      {
+        \unskip \unskip \unskip
+        \int_compare:nNnF
+          { \tex_lastpenalty:D } = { \c__tcbnestbreak_start_int }
+          { \bool_set_false:N \l__tcbnestbreak_chain_bool }
+      }
+    \bool_if:NF \l__tcbnestbreak_chain_bool
+      { \penalty \legacy_if:nTF { @nobreak } { 9999 } { \z@ } }
+    \tex_marks:D \__tcbnestbreak_marks:n { \l__tcbnestbreak_depth_int }
+      { S \l__tcbnestbreak_id_tl }
     \legacy_if:nTF { tcb@hasTitle }
       {
         \__tcbnestbreak_space:n
@@ -287,14 +376,16 @@
     \legacy_if:nT { tcb@lowerspace }
       {
         \__tcbnestbreak_space:n { \tcb@h@segment / 2 }
-        \tex_marks:D \c__tcbnestbreak_marks_int { M \l__tcbnestbreak_id_tl }
+        \tex_marks:D \__tcbnestbreak_marks:n { \l__tcbnestbreak_depth_int }
+      { M \l__tcbnestbreak_id_tl }
         \penalty \z@
         \__tcbnestbreak_space:n { \tcb@h@segment / 2 }
         \unvbox \tcb@lowerbox
       }
     \__tcbnestbreak_space:n
       { \kvtcb@bottom + \kvtcb@boxsep + \kvtcb@bottom@rule@stand }
-    \tex_marks:D \c__tcbnestbreak_marks_int { E \l__tcbnestbreak_id_tl }
+    \tex_marks:D \__tcbnestbreak_marks:n { \l__tcbnestbreak_depth_int }
+      { E \l__tcbnestbreak_id_tl }
     \penalty \z@
     \prevdepth \z@
     \kvtcb@afterbox
@@ -306,8 +397,24 @@
 %%    splits off the material up to the first breakpoint.  The height
 %%    of the pieces and of what is discarded between them
 %%    (\splitdiscards) adds up to the position in the box.
-%%    A mark S is at the start of its piece, a mark M or E at the
-%%    end.
+%%    A mark S is at the start of its piece.  Where the list is split,
+%%    TeX puts the glue \splittopskip before the first box or rule of
+%%    what remains, i.e. after the marks at its start: a mark S is
+%%    split off as a piece without height, and the space above of its
+%%    box is at the start of the next piece.  The mark S of a box that
+%%    is the first thing in the content of that box (see 3.) is in
+%%    this next piece, after that space, and so on inwards; it can
+%%    also be after the space that follows a mark M at the end of the
+%%    piece before.  These spaces are added up
+%%    (\l__tcbnestbreak_lead_dim), and what a piece without height or
+%%    a mark M leaves is taken over by the next piece
+%%    (\g__tcbnestbreak_lead_dim, also from one part to the next).
+%%    A mark M or E is at the
+%%    end of its piece, or before the marks M or E of boxes around it
+%%    (of the classes of smaller depths) and the spaces before these
+%%    marks (see 3.): the classes are read from the depth 1 on, and
+%%    these spaces are added up (\l__tcbnestbreak_off_dim).  The boxes
+%%    that end in a piece are handled from the innermost on.
 %%    (\scan_stop: ends the dimension: TeX would else expand what
 %%    follows, and read the marks, before it splits.)
 %%    \vsplit, \unvbox and \moveright are used by these names, not as
@@ -325,8 +432,7 @@
 %%    \g__tcbnestbreak_on_seq has the colors of the text of the boxes
 %%    that go on from the part before, the outermost first.
 %% -----------------------------------------------------------------
-\cs_generate_variant:Nn \prop_put:Nnn { NVe }
-\cs_generate_variant:Nn \seq_gremove_all:Nn { NV }
+\cs_generate_variant:Nn \prop_put:Nnn { Nne }
 \seq_new:N \g__tcbnestbreak_open_seq
 \seq_new:N \g__tcbnestbreak_on_seq
 \seq_new:N \g__tcbnestbreak_lower_seq
@@ -336,13 +442,24 @@
 \box_new:N \l__tcbnestbreak_copy_box
 \box_new:N \l__tcbnestbreak_piece_box
 \dim_new:N \l__tcbnestbreak_y_dim
+\dim_new:N \l__tcbnestbreak_to_dim
+\dim_new:N \l__tcbnestbreak_off_dim
+\dim_new:N \l__tcbnestbreak_lead_dim
+\dim_new:N \g__tcbnestbreak_lead_dim
 \tl_new:N \l__tcbnestbreak_first_tl
 \tl_new:N \l__tcbnestbreak_bot_tl
+\tl_new:N \l__tcbnestbreak_starts_tl
+\tl_new:N \l__tcbnestbreak_ends_tl
 \tl_new:N \l__tcbnestbreak_tmp_tl
 \int_new:N \l__tcbnestbreak_pieces_int
 \msg_new:nnn { tcbnestbreak } { stuck }
   {
     A~part~of~a~box~cannot~be~taken~apart.\\
+    The~frames~of~the~boxes~inside~may~be~wrong.
+  }
+\msg_new:nnn { tcbnestbreak } { open }
+  {
+    The~end~of~a~box~inside~a~breakable~box~has~not~been~found.\\
     The~frames~of~the~boxes~inside~may~be~wrong.
   }
 
@@ -356,7 +473,8 @@
 
 %%    #1: number, #2: whether the box ends in the part;
 %%    \l__tcbnestbreak_from_prop has whether it started in the part,
-%%    and where it starts
+%%    and where it starts; \l__tcbnestbreak_to_dim is where it ends in
+%%    the part
 \cs_new_protected:Npn \__tcbnestbreak_segment:nn #1#2
   {
     \prop_get:NnN \l__tcbnestbreak_from_prop {#1} \l__tcbnestbreak_tmp_tl
@@ -377,9 +495,97 @@
         \__tcbnestbreak_frame:nnnnn {#1}
           { \__tcbnestbreak_state:nn {#2} {#4} }
           {#3}
-          { \dim_use:N \l__tcbnestbreak_y_dim }
+          { \dim_use:N \l__tcbnestbreak_to_dim }
           { \l__tcbnestbreak_mid_tl }
       }
+  }
+
+%%    The marks of the class of the depth #1 in the piece that has
+%%    just been split off
+\cs_new_protected:Npn \__tcbnestbreak_scan_marks:n #1
+  {
+    \tl_set:Ne \l__tcbnestbreak_first_tl
+      { \tex_splitfirstmarks:D \__tcbnestbreak_marks:n {#1} }
+    \tl_set:Ne \l__tcbnestbreak_bot_tl
+      { \tex_splitbotmarks:D \__tcbnestbreak_marks:n {#1} }
+    \str_if_eq:eeT { \tl_head:N \l__tcbnestbreak_first_tl } { S }
+      {
+        \tl_put_right:Ne \l__tcbnestbreak_starts_tl
+          {
+            \__tcbnestbreak_start:nn
+              { \tl_tail:N \l__tcbnestbreak_first_tl }
+              { \dim_use:N \l__tcbnestbreak_lead_dim }
+          }
+        \dim_add:Nn \l__tcbnestbreak_lead_dim
+          {
+            \tl_use:c
+              {
+                g__tcbnestbreak_top_
+                \tl_tail:N \l__tcbnestbreak_first_tl _tl
+              }
+          }
+      }
+    \str_case:en { \tl_head:N \l__tcbnestbreak_bot_tl }
+      {
+        { M }
+          {
+            \__tcbnestbreak_scan_end:Nn \__tcbnestbreak_mid:nn { seg }
+            \dim_gset:Nn \g__tcbnestbreak_lead_dim
+              {
+                \tl_use:c
+                  {
+                    g__tcbnestbreak_seg_
+                    \tl_tail:N \l__tcbnestbreak_bot_tl _tl
+                  }
+              }
+          }
+        { E } { \__tcbnestbreak_scan_end:Nn \__tcbnestbreak_end:nn { end } }
+      }
+  }
+%%    #1: what is done for the mark, #2: the space before it that is
+%%    saved (seg or end)
+\cs_new_protected:Npn \__tcbnestbreak_scan_end:Nn #1#2
+  {
+    \tl_put_left:Ne \l__tcbnestbreak_ends_tl
+      {
+        \exp_not:N #1
+          { \tl_tail:N \l__tcbnestbreak_bot_tl }
+          { \dim_use:N \l__tcbnestbreak_off_dim }
+      }
+    \dim_add:Nn \l__tcbnestbreak_off_dim
+      {
+        \tl_use:c
+          {
+            g__tcbnestbreak_ #2 _
+            \tl_tail:N \l__tcbnestbreak_bot_tl _tl
+          }
+      }
+  }
+%%    #1: number, #2: the height between the start of the piece and
+%%    the mark
+\cs_new_protected:Npn \__tcbnestbreak_start:nn #1#2
+  {
+    \seq_gput_left:Nn \g__tcbnestbreak_open_seq {#1}
+    \prop_put:Nne \l__tcbnestbreak_from_prop {#1}
+      {
+        { \c_true_bool }
+        { \dim_eval:n { \l__tcbnestbreak_y_dim + #2 } }
+      }
+  }
+%%    #1: number, #2: the height between the mark and the end of the
+%%    piece
+\cs_new_protected:Npn \__tcbnestbreak_mid:nn #1#2
+  {
+    \seq_gput_left:Nn \g__tcbnestbreak_lower_seq {#1}
+    \prop_put:Nne \l__tcbnestbreak_mid_prop {#1}
+      { \dim_eval:n { \l__tcbnestbreak_y_dim - #2 } }
+  }
+\cs_new_protected:Npn \__tcbnestbreak_end:nn #1#2
+  {
+    \dim_set:Nn \l__tcbnestbreak_to_dim { \l__tcbnestbreak_y_dim - #2 }
+    \seq_gremove_all:Nn \g__tcbnestbreak_open_seq {#1}
+    \__tcbnestbreak_segment:nn {#1} { \c_true_bool }
+    \seq_gremove_all:Nn \g__tcbnestbreak_lower_seq {#1}
   }
 
 \cs_new_protected:Npn \__tcbnestbreak_scan:N #1
@@ -420,48 +626,32 @@
             }
           \tex_setbox:D \l__tcbnestbreak_piece_box
             \vsplit \l__tcbnestbreak_copy_box to -1sp \scan_stop:
-          \tl_set:Ne \l__tcbnestbreak_first_tl
-            { \tex_splitfirstmarks:D \c__tcbnestbreak_marks_int }
-          \tl_set:Ne \l__tcbnestbreak_bot_tl
-            { \tex_splitbotmarks:D \c__tcbnestbreak_marks_int }
+          \tl_clear:N \l__tcbnestbreak_starts_tl
+          \tl_clear:N \l__tcbnestbreak_ends_tl
+          \dim_zero:N \l__tcbnestbreak_off_dim
+          \dim_set_eq:NN \l__tcbnestbreak_lead_dim \g__tcbnestbreak_lead_dim
+          \dim_gzero:N \g__tcbnestbreak_lead_dim
+          \int_step_function:nN { \g__tcbnestbreak_depth_int }
+            \__tcbnestbreak_scan_marks:n
           \tex_setbox:D \l__tcbnestbreak_piece_box
             \tex_vbox:D { \unvbox \l__tcbnestbreak_piece_box }
-          \str_if_eq:eeT { \tl_head:N \l__tcbnestbreak_first_tl } { S }
+          \l__tcbnestbreak_starts_tl
+          \dim_compare:nNnT
             {
-              \tl_set:Ne \l__tcbnestbreak_tmp_tl
-                { \tl_tail:N \l__tcbnestbreak_first_tl }
-              \seq_gput_left:NV \g__tcbnestbreak_open_seq
-                \l__tcbnestbreak_tmp_tl
-              \prop_put:NVe \l__tcbnestbreak_from_prop
-                \l__tcbnestbreak_tmp_tl
-                { { \c_true_bool } { \dim_use:N \l__tcbnestbreak_y_dim } }
+              \box_ht:N \l__tcbnestbreak_piece_box
+              + \box_dp:N \l__tcbnestbreak_piece_box
+            }
+            = { \c_zero_dim }
+            {
+              \dim_gadd:Nn \g__tcbnestbreak_lead_dim
+                { \l__tcbnestbreak_lead_dim }
             }
           \dim_add:Nn \l__tcbnestbreak_y_dim
             {
               \box_ht:N \l__tcbnestbreak_piece_box
               + \box_dp:N \l__tcbnestbreak_piece_box
             }
-          \str_if_eq:eeT { \tl_head:N \l__tcbnestbreak_bot_tl } { M }
-            {
-              \tl_set:Ne \l__tcbnestbreak_tmp_tl
-                { \tl_tail:N \l__tcbnestbreak_bot_tl }
-              \seq_gput_left:NV \g__tcbnestbreak_lower_seq
-                \l__tcbnestbreak_tmp_tl
-              \prop_put:NVe \l__tcbnestbreak_mid_prop
-                \l__tcbnestbreak_tmp_tl
-                { \dim_use:N \l__tcbnestbreak_y_dim }
-            }
-          \str_if_eq:eeT { \tl_head:N \l__tcbnestbreak_bot_tl } { E }
-            {
-              \tl_set:Ne \l__tcbnestbreak_tmp_tl
-                { \tl_tail:N \l__tcbnestbreak_bot_tl }
-              \seq_gremove_all:NV \g__tcbnestbreak_open_seq
-                \l__tcbnestbreak_tmp_tl
-              \exp_args:NV \__tcbnestbreak_segment:nn
-                \l__tcbnestbreak_tmp_tl { \c_true_bool }
-              \seq_gremove_all:NV \g__tcbnestbreak_lower_seq
-                \l__tcbnestbreak_tmp_tl
-            }
+          \l__tcbnestbreak_ends_tl
           \tex_setbox:D \l__tcbnestbreak_piece_box
             \tex_vbox:D { \tex_splitdiscards:D }
           \dim_add:Nn \l__tcbnestbreak_y_dim
@@ -470,6 +660,7 @@
               + \box_dp:N \l__tcbnestbreak_piece_box
             }
         }
+      \dim_set_eq:NN \l__tcbnestbreak_to_dim \l__tcbnestbreak_y_dim
       \seq_map_inline:Nn \g__tcbnestbreak_open_seq
         { \__tcbnestbreak_segment:nn {##1} { \c_false_bool } }
     \group_end:
@@ -775,7 +966,25 @@
               }
           }
         \tl_map_function:nN {#2} \__tcbnestbreak_frames:N
+        \str_case:en {#1}
+          {
+            { unbroken } { \__tcbnestbreak_closed: }
+            { last } { \__tcbnestbreak_closed: }
+          }
       }
+  }
+%%    After the last part of the outer box, every box inside has ended.
+%%    If the end of one has not been found, it is not carried on into
+%%    the next outer box.
+\cs_new_protected:Npn \__tcbnestbreak_closed:
+  {
+    \seq_if_empty:NF \g__tcbnestbreak_open_seq
+      {
+        \msg_warning:nn { tcbnestbreak } { open }
+        \seq_gclear:N \g__tcbnestbreak_open_seq
+        \seq_gclear:N \g__tcbnestbreak_lower_seq
+      }
+    \dim_gzero:N \g__tcbnestbreak_lead_dim
   }
 %%    With tcbpagefootnote, this is done after its code for the part:
 %%    with LuaTeX, that code takes boxes with a height out of the part.

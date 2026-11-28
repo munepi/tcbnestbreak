@@ -9,7 +9,7 @@
 \usepackage{xcolor}
 \usepackage{tcbnestbreak}
 \usepackage[colorlinks, allcolors=blue!50!black]{hyperref}
-\newcommand*\tnbversion{v0.2 (2026/11/22)}
+\newcommand*\tnbversion{v0.3 (2026/11/29)}
 \newcommand*\cs[1]{\texttt{\char`\\#1}}
 \newcommand*\pkg[1]{\textsf{#1}}
 \newcommand*\key[1]{\texttt{#1}}
@@ -110,14 +110,20 @@ unbreakable box, as without the package.
   as the content of a list is (with \cs{parshape}), and put line by
   line into the list of the box around it, with the space of its frame
   above and below.  A \TeX{} mark
-  (\cs{marks} of a class of its own) is put at its start, at its end
+  (\cs{marks}, of one class for each depth of nesting) is put at its
+  start, at its end
   and between its upper and its lower part.  \pkg{tcolorbox} then
   splits the outer box between these lines as usual.
 \item \textbf{The positions are measured.}  Before a part of the outer
   box is drawn, a copy of the part is taken apart with
   \verb|\vsplit ... to -1sp|, piece by piece.  The heights of the
   pieces and of what is discarded between them (\cs{splitdiscards})
-  add up to the position of each mark.
+  add up to the position of each mark.  Where a box is the first or
+  the last thing in the box around it, the list cannot be broken
+  between the starts, or between the ends, of the two boxes, and
+  their marks are in one piece.  They are of different classes, so
+  \TeX{} gives each of them, and the height of the space between them
+  is known.
 \item \textbf{The frames are drawn.}  For each inner box in the part,
   \pkg{tcolorbox} draws the frame with the options of that box and
   without text: as an unbroken box, or as a first, middle or last part
@@ -176,9 +182,10 @@ Through the hooks \texttt{tcbnestbreak/flow} and
 \texttt{.aux} file what has flowed and every frame that is drawn; when
 the \texttt{.aux} file is read back at \verb|\end{document}|, it
 checks that every box has its frames in the right order, on pages that
-follow each other and with the segmentation in one of them, and that
-the frames together are as high as what has flowed
-(\texttt{TNB-RESULT OK}).
+follow each other and with the segmentation in one of them, that the
+frames together are as high as what has flowed, and that a box that
+is the first thing in a box inside starts on the page where that box
+starts (\texttt{TNB-RESULT OK}).
 
 \begin{center}
 \begin{tabular}{ll}
@@ -187,7 +194,9 @@ the frames together are as high as what has flowed
   \hline
   \texttt{test-basic.tex}    & boxes inside a box, three levels deep;
                                titles, lower parts, skins,\\
-                             & text colors, lists; boxes that do not
+                             & text colors, lists; a box as the first
+                               or the last thing\\
+                             & in a box inside; boxes that do not
                                flow\\
   \texttt{test-plain.tex}    & documents without a box that flows:
                                unchanged by the package\\
@@ -204,6 +213,14 @@ the frames together are as high as what has flowed
 \section{History}
 
 \begin{description}
+\item[v0.3 (2026/11/29)] The end of a box that is the last thing in a
+  box that flows was not found, e.g.\ of a box three levels deep or
+  of a box before \cs{tcblower}: its frame went on to the end of the
+  outer box.  The marks are now of one class for each depth of
+  nesting, and the end is found.  The list is no longer broken
+  between the start of a box that flows and a box that is the first
+  thing in it: the title and the space above of the box around could
+  be left at the bottom of a page.
 \item[v0.2 (2026/11/22)] A box that flows can have a lower part: the
   segmentation line is drawn, and the text color of the lower part is
   continued.  Vertical writing is tested.  With \pkg{tcbpagefootnote},
