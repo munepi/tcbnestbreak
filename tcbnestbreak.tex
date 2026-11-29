@@ -9,7 +9,7 @@
 \usepackage{xcolor}
 \usepackage{tcbnestbreak}
 \usepackage[colorlinks, allcolors=blue!50!black]{hyperref}
-\newcommand*\tnbversion{v0.3 (2026/11/29)}
+\newcommand*\tnbversion{v0.4 (2026/11/29)}
 \newcommand*\cs[1]{\texttt{\char`\\#1}}
 \newcommand*\pkg[1]{\textsf{#1}}
 \newcommand*\key[1]{\texttt{#1}}
@@ -109,7 +109,8 @@ unbreakable box, as without the package.
 \item \textbf{The inner box flows.}  Its content is typeset indented,
   as the content of a list is (with \cs{parshape}), and put line by
   line into the list of the box around it, with the space of its frame
-  above and below.  A \TeX{} mark
+  above and below (and with what \key{enlarge top by} and
+  \key{enlarge bottom by} add there).  A \TeX{} mark
   (\cs{marks}, of one class for each depth of nesting) is put at its
   start, at its end
   and between its upper and its lower part.  \pkg{tcolorbox} then
@@ -128,7 +129,11 @@ unbreakable box, as without the package.
   \pkg{tcolorbox} draws the frame with the options of that box and
   without text: as an unbroken box, or as a first, middle or last part
   of the height that is needed, with the segmentation line if the part
-  has it.  The frames are put behind the text of the part.
+  has it.  The frames are put behind the text of the part.  A title
+  that is attached to the frame (\texttt{attach boxed title to ...})
+  is kept from where the box was typeset and drawn with the frame.
+  While the options are applied again, no counter is stepped, and
+  \cs{thetcbcounter} is what it was at the end of the box.
 \end{enumerate}
 The text color of an inner box (\key{coltext}, \key{colupper},
 \key{collower}) is set again at the top of the next part.
@@ -160,8 +165,12 @@ footnote.
 \item The frame is drawn when the part of the outer box is drawn, with
   the options of the inner box applied again.  Colors or styles that
   are defined inside the content of the outer box are not known then.
-  \key{height} and the \texttt{enlarge ... by} keys of a box that
-  flows are not used.
+  \key{height} of a box that flows is not used, and
+  \key{toggle enlargement} does nothing for it.  A title of
+  \texttt{attach boxed title to ...} is typeset again for each frame
+  of its box, in the same run, to get its size: what is drawn is the
+  title that was typeset with the box, but a command in the title
+  that acts at once (as \cs{stepcounter}) acts again.
 \item The content is indented like the content of a list.  Material
   that does not follow \cs{parshape} (e.g.\ an \cs{hrule} in vertical
   mode) is not indented.
@@ -177,15 +186,20 @@ footnote.
 
 \verb|make test| compiles the test files with pdf\LaTeX, Xe\LaTeX,
 Lua\LaTeX, p\LaTeX{} and up\LaTeX{} (+ dvipdfmx) and checks the log.
-Through the hooks \texttt{tcbnestbreak/flow} and
-\texttt{tcbnestbreak/frame}, \texttt{test-common.tex} records in the
+Through the hooks \texttt{tcbnestbreak/flow},
+\texttt{tcbnestbreak/frame} and \texttt{tcbnestbreak/picture},
+\texttt{test-common.tex} records in the
 \texttt{.aux} file what has flowed and every frame that is drawn; when
 the \texttt{.aux} file is read back at \verb|\end{document}|, it
 checks that every box has its frames in the right order, on pages that
 follow each other and with the segmentation in one of them, that the
 frames together are as high as what has flowed, and that a box that
 is the first thing in a box inside starts on the page where that box
-starts (\texttt{TNB-RESULT OK}).
+starts (\texttt{TNB-RESULT OK}).  It also checks that the picture of
+each frame is as wide and as high as it shall be, that a title that is
+attached to a frame and the labels of a box are shipped out exactly
+once, that the counter of the boxes has the right value, and that
+\key{left skip} and the like move the text as they move the frame.
 
 \begin{center}
 \begin{tabular}{ll}
@@ -197,7 +211,10 @@ starts (\texttt{TNB-RESULT OK}).
                              & text colors, lists; a box as the first
                                or the last thing\\
                              & in a box inside; boxes that do not
-                               flow\\
+                               flow; counters, titles\\
+                             & attached to the frame,
+                               \texttt{enlarge ... by},
+                               \key{left skip}, \key{center}\\
   \texttt{test-plain.tex}    & documents without a box that flows:
                                unchanged by the package\\
   \texttt{test-footnote.tex} & with \pkg{tcbpagefootnote}: the
@@ -213,6 +230,22 @@ starts (\texttt{TNB-RESULT OK}).
 \section{History}
 
 \begin{description}
+\item[v0.4 (2026/11/29)] What \pkg{tcolorbox} puts outside the frame
+  of a box that flows is kept.  A title of
+  \texttt{attach boxed title to ...} was not typeset: it is drawn
+  with the frame now.  The space of \key{enlarge top by},
+  \key{enlarge bottom by}, \key{enlarge left by} and of the keys that
+  use them (\key{left skip}, \key{right skip}, \key{center},
+  \key{flush right}, \ldots) was not in the text, and the frame was
+  moved against the text: the text has this space now.  The counter
+  of a box with a counter (\texttt{auto counter},
+  \cs{newtcbtheorem}) was stepped once more for every frame that was
+  drawn, and the label of the box was lost: the counter is stepped
+  once, and the label is written.  The counter \texttt{tcbbreakpart}
+  of the outer box keeps its value while the frames of the boxes
+  inside are drawn.  Where the outer box was broken right at the
+  segmentation of a box inside, the segmentation line was drawn
+  through the last line of the upper part: it is below that line now.
 \item[v0.3 (2026/11/29)] The end of a box that is the last thing in a
   box that flows was not found, e.g.\ of a box three levels deep or
   of a box before \cs{tcblower}: its frame went on to the end of the

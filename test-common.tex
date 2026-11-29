@@ -13,6 +13,25 @@
 %%   thing in the next one.  The list has numbers counted back from the
 %%   last box that has flowed (0 is this box, 1 the one before).  Logs
 %%   "TNB-TOGETHER OK: ..." or "TNB-TOGETHER NG: ...".
+%% \TNBatlower{<number>}{<length>}
+%%   The box of this number (counted back as for \TNBtogether) is
+%%   broken between its upper and its lower part: it has two frames,
+%%   the first one has the segmentation and is not as high as
+%%   <length>.  Logs "TNB-ATLOWER OK: ..." or "TNB-ATLOWER NG: ...".
+%% \TNBonce{<name>}
+%%   What is typeset here is shipped out exactly once.  <name> is
+%%   expanded; it is written to the .aux file at shipout.  Logs
+%%   "TNB-ONCE OK: ..." or "TNB-ONCE NG: ...".
+%% \TNBvalue{<counter>}{<number>}
+%%   The counter has this value now.  Logs "TNB-VALUE OK: ..." or
+%%   "TNB-VALUE NG: ...".
+%% \TNBmargin{<name>}
+%%   Used in a box that flows, after the boxes inside it: \@totalleftmargin
+%%   is kept under <name>, and the frame of the box is checked to be
+%%   where the text needs it (see below).
+%% \TNBshift{<name 1>}{<name 2>}{<length>}
+%%   The \@totalleftmargin of <name 2> is that of <name 1> plus
+%%   <length>.  Logs "TNB-SHIFT OK: ..." or "TNB-SHIFT NG: ...".
 %% \TNBfootnote{<text>}
 %%   \footnote{<text>} with a check that its text is on the page of
 %%   its mark (both pages are written to the .aux file at shipout).
@@ -40,6 +59,11 @@
 %%   * the frames together are as high as what has flowed: the same
 %%     for an unbroken box, and less by at most 40pt for each break
 %%     (the glue that is discarded there).
+%% When the picture of a frame has been made (hook
+%% tcbnestbreak/picture), it is checked to be as wide as the box and
+%% as high as the frame shall be, and, after \TNBmargin, to be put
+%% where the text of the box is minus the left rule and the padding.
+%% Logs "TNB-PICTURE NG: ..." if not.
 %% Logs "TNB-BOX OK: ..." or "TNB-BOX NG: ..." for each box, then
 %% "TNB-RESULT OK (<n> boxes, <m> broken)" or "TNB-RESULT NG".
 %% A single run is enough.
@@ -72,10 +96,114 @@
 \int_new:N \g__tnb_flow_int
 \seq_new:N \g__tnb_together_seq
 \tl_new:N \l__tnb_page_tl
+\tl_new:N \g__tnb_left_tl
 \AddToHookWithArguments { tcbnestbreak/flow }
   {
     \int_gset:Nn \g__tnb_flow_int {#1}
     \iow_now:Ne \@auxout { \exp_not:N \TNB@h {#1} {#2} {#3} }
+    \tl_if_empty:NF \g__tnb_left_tl
+      {
+        \tl_gset_eq:cN { g__tnb_left_#1_tl } \g__tnb_left_tl
+        \tl_gclear:N \g__tnb_left_tl
+      }
+  }
+\NewDocumentCommand \TNBmargin { m }
+  {
+    \tl_gset:ce { g__tnb_margin_#1_tl } { \dim_use:N \@totalleftmargin }
+    \tl_gset:Ne \g__tnb_left_tl
+      {
+        \dim_eval:n
+          {
+            \@totalleftmargin
+            - \kvtcb@left@rule - \kvtcb@boxsep - \kvtcb@leftupper
+          }
+      }
+  }
+\prg_new_conditional:Npnn \__tnb_if_near:nn #1#2 { p , TF }
+  {
+    \dim_compare:nNnTF { \dim_abs:n { (#1) - (#2) } } < { 0.1pt }
+      { \prg_return_true: } { \prg_return_false: }
+  }
+\NewDocumentCommand \TNBshift { m m m }
+  {
+    \__tnb_if_near:nnTF
+      { \tl_use:c { g__tnb_margin_#2_tl } - \tl_use:c { g__tnb_margin_#1_tl } }
+      {#3}
+      { \iow_term:e { TNB-SHIFT~OK:~#1,~#2:~\dim_eval:n {#3} } }
+      {
+        \bool_gset_true:N \g__tnb_ng_bool
+        \iow_term:e
+          {
+            TNB-SHIFT~NG:~#1~at~\tl_use:c { g__tnb_margin_#1_tl },~
+            #2~at~\tl_use:c { g__tnb_margin_#2_tl },~want~\dim_eval:n {#3}
+          }
+      }
+  }
+\NewDocumentCommand \TNBvalue { m m }
+  {
+    \int_compare:nNnTF { \value {#1} } = {#2}
+      { \iow_term:e { TNB-VALUE~OK:~#1~=~#2 } }
+      {
+        \bool_gset_true:N \g__tnb_ng_bool
+        \iow_term:e
+          { TNB-VALUE~NG:~#1~=~\int_eval:n { \value {#1} },~want~#2 }
+      }
+  }
+%% #1: number, #2: moved right by, #3, #4: the width it shall have and
+%% has, #5, #6: the same for the height
+\AddToHookWithArguments { tcbnestbreak/picture }
+  {
+    \bool_lazy_all:nF
+      {
+        { \__tnb_if_near_p:nn {#3} {#4} }
+        { \__tnb_if_near_p:nn {#5} {#6} }
+        {
+          \tl_if_exist:cTF { g__tnb_left_#1_tl }
+            { \__tnb_if_near_p:nn { \tl_use:c { g__tnb_left_#1_tl } } {#2} }
+            { \c_true_bool }
+        }
+      }
+      {
+        \bool_gset_true:N \g__tnb_ng_bool
+        \iow_term:e
+          {
+            TNB-PICTURE~NG:~#1:~width~#4~of~#3,~height~#6~of~#5,~
+            at~#2
+            \tl_if_exist:cT { g__tnb_left_#1_tl }
+              { ~of~\tl_use:c { g__tnb_left_#1_tl } }
+          }
+      }
+  }
+\seq_new:N \g__tnb_once_seq
+\NewDocumentCommand \TNBonce { m }
+  { \exp_args:Ne \__tnb_once:n {#1} }
+\cs_new_protected:Npn \__tnb_once:n #1
+  {
+    \seq_if_in:NnF \g__tnb_once_seq {#1}
+      { \seq_gput_right:Nn \g__tnb_once_seq {#1} }
+    \iow_shipout:Nn \@auxout { \TNB@o {#1} }
+  }
+\cs_new_eq:NN \TNB@o \use_none:n
+\cs_new_protected:Npn \__tnb_record_once:n #1
+  {
+    \tl_if_exist:cF { g__tnb_once_#1_tl }
+      { \tl_new:c { g__tnb_once_#1_tl } }
+    \tl_gput_right:cn { g__tnb_once_#1_tl } { + }
+  }
+\cs_new_protected:Npn \__tnb_check_once:n #1
+  {
+    \tl_if_exist:cF { g__tnb_once_#1_tl }
+      { \tl_new:c { g__tnb_once_#1_tl } }
+    \int_compare:nNnTF { \tl_count:c { g__tnb_once_#1_tl } } = { 1 }
+      { \iow_term:e { TNB-ONCE~OK:~#1 } }
+      {
+        \bool_gset_true:N \g__tnb_ng_bool
+        \iow_term:e
+          {
+            TNB-ONCE~NG:~#1~shipped~out~
+            \tl_count:c { g__tnb_once_#1_tl }~times
+          }
+      }
   }
 \NewDocumentCommand \TNBtogether { m }
   {
@@ -117,6 +245,47 @@
           }
       }
   }
+\seq_new:N \g__tnb_atlower_seq
+\NewDocumentCommand \TNBatlower { m m }
+  {
+    \seq_gput_right:Ne \g__tnb_atlower_seq
+      { { \int_eval:n { \g__tnb_flow_int - #1 } } { \dim_eval:n {#2} } }
+  }
+%% #1: the number of the box, #2: the length.  The frames are kept as
+%% {state} {page} {from} {to} {U, S or L}
+\cs_new_protected:Npn \__tnb_check_atlower:nn #1#2
+  {
+    \bool_lazy_all:nTF
+      {
+        { \int_compare_p:nNn { \seq_count:c { g__tnb_frames_#1_seq } } = { 2 } }
+        {
+          \str_if_eq_p:ee
+            { \exp_last_unbraced:Ne \use_v:nnnnn
+                { \seq_item:cn { g__tnb_frames_#1_seq } { 1 } } }
+            { S }
+        }
+        {
+          \str_if_eq_p:ee
+            { \exp_last_unbraced:Ne \use_v:nnnnn
+                { \seq_item:cn { g__tnb_frames_#1_seq } { 2 } } }
+            { L }
+        }
+        {
+          \dim_compare_p:nNn
+            {
+              \exp_last_unbraced:Ne \__tnb_frame_height:nnnnn
+                { \seq_item:cn { g__tnb_frames_#1_seq } { 1 } }
+            }
+            < {#2}
+        }
+      }
+      { \iow_term:e { TNB-ATLOWER~OK:~#1~is~broken~between~its~parts } }
+      {
+        \bool_gset_true:N \g__tnb_ng_bool
+        \iow_term:e { TNB-ATLOWER~NG:~#1~is~not~broken~between~its~parts }
+      }
+  }
+\cs_new:Npn \__tnb_frame_height:nnnnn #1#2#3#4#5 { #4 - #3 }
 \AddToHookWithArguments { tcbnestbreak/frame }
   {
     \iow_shipout_e:Nn \@auxout
@@ -151,6 +320,7 @@
     \cs_gset_eq:NN \TNB@h \__tnb_record_flow:nnn
     \cs_gset_eq:NN \TNB@f \__tnb_record_frame:nnnnnn
     \cs_gset_eq:NN \TNB@n \__tnb_record_note:nnn
+    \cs_gset_eq:NN \TNB@o \__tnb_record_once:n
   }
 \AddToHook { enddocument/afteraux } { \__tnb_check: }
 
@@ -204,6 +374,9 @@
     \int_step_function:nN { \g__tnb_note_int } \__tnb_check_note:n
     \seq_map_inline:Nn \g__tnb_together_seq
       { \__tnb_check_together:n {##1} }
+    \seq_map_function:NN \g__tnb_once_seq \__tnb_check_once:n
+    \seq_map_inline:Nn \g__tnb_atlower_seq
+      { \__tnb_check_atlower:nn ##1 }
     \tl_if_empty:NTF \g__tnb_expect_tl
       { \__tnb_ng:n { no~\token_to_str:N \TNBexpect } }
       { \exp_after:wN \__tnb_check_expect:nn \g__tnb_expect_tl }

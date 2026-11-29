@@ -46,7 +46,12 @@ tcbnestbreak.pdf: tcbnestbreak.tex tcbnestbreak.sty
 ##    follow each other, with the segmentation in one of them if the
 ##    box has a lower part, and the frames are as high as what has
 ##    flowed, and a box that is the first thing in a box inside starts
-##    on the page where that box starts (see test-common.tex)
+##    on the page where that box starts; the picture of a frame is as
+##    wide and as high as it shall be; a title that is attached to a
+##    frame and the labels of a box are shipped out once, the counter
+##    of the boxes is right, and "left skip" and the like move the
+##    text; a box is broken between its upper and its lower part
+##    (see test-common.tex)
 ##  * test-tate-*: vertical writing (tarticle, utarticle, ltjtarticle);
 ##    the same checks as in yoko
 ##  * PLAIN: test-plain.tex gives the same text (pdftotext -layout)

@@ -31,7 +31,15 @@
 %%     inside each other that end together;
 %%   * a box that is the first thing in a box inside, near the bottom
 %%     of a page (at several distances from it, \TNBchain): the two
-%%     boxes start on the same page.
+%%     boxes start on the same page;
+%%   * a box whose lower part starts on the next page (\TNBlower): the
+%%     outer box is broken right at the segmentation;
+%%   * what tcolorbox draws or puts outside the frame: a title of
+%%     "attach boxed title to ..." above and below, in a box that is
+%%     broken and in one that is the first and the last thing in a box
+%%     inside; a counter of the boxes, "phantom" and \thetcbcounter in
+%%     an overlay; "enlarge top by" and the like, "left skip", "right
+%%     skip", "center", "flush right".
 %%
 %% What to check:
 %%   * TNB-RESULT OK, and no error, warning or overfull box;
@@ -45,6 +53,15 @@
 \input{test-common}
 \newtcolorbox{note}[2][]{breakable, colback=orange!10,
   colframe=orange!70!black, title={#2}, #1}
+%% A box with a counter: the title is attached above the frame, and
+%% the number is also in an overlay and in what "phantom" typesets
+\newtcolorbox[auto counter]{numbered}[1][]{breakable, enhanced,
+  colback=white, colframe=red!50!black,
+  title={Numbered box \thetcbcounter\TNBonce{title-\thetcbcounter}},
+  attach boxed title to top left={xshift=4mm},
+  overlay unbroken and first={\node[anchor=east] at (frame.east)
+    {no.~\thetcbcounter\TNBonce{overlay-\thetcbcounter}};},
+  phantom={\TNBonce{phantom-\thetcbcounter}}, #1}
 %% \TNBchain{<length>}: on a new page, an outer box whose text leaves
 %% about <length> of the page, then a box with a box and another box
 %% as the first things in it, the last one also at the start of the
@@ -67,6 +84,23 @@
   \end{note}
   \end{note}
   \TNBtogether{0,2,3}
+  \end{tcolorbox}}
+%% \TNBlower{<length>}: on a new page, an outer box whose text leaves
+%% about <length> of the page, then a box with one line in the upper
+%% part and an unbreakable box of 150pt in the lower part
+\newcommand\TNBlower[1]{%
+  \newpage
+  \begin{tcolorbox}[breakable, title=Outer box: broken between two parts]
+  \vspace*{\dimexpr\textheight-#1\relax}
+  The bottom of the page is #1 away.
+  \begin{tcolorbox}[breakable, colback=yellow!20]
+  The upper part, of one line.
+  \tcblower
+  \begin{tcolorbox}[height=150pt, colback=white]
+  A box of 150\,pt: the lower part starts on the next page.
+  \end{tcolorbox}
+  \end{tcolorbox}
+  \TNBatlower{0}{100pt}
   \end{tcolorbox}}
 \begin{document}
 \section*{Breakable boxes inside breakable boxes}
@@ -218,6 +252,72 @@ Box 20, of one line, in box 21: four boxes end here.
 \TNBfiller{4}
 \end{tcolorbox}
 
+\begin{tcolorbox}[breakable, title=Outer box 6: what is outside the frame]
+\TNBfiller{2}
+\begin{numbered}
+The title is attached above the frame. \TNBfiller{2}
+\end{numbered}
+\TNBfiller{2}
+\begin{numbered}[attach boxed title to bottom center]
+The title is attached below the frame. \TNBfiller{2}
+\end{numbered}
+\TNBfiller{2}
+\begin{numbered}
+Start of a long box. \TNBfiller{100}
+\tcblower
+\TNBfiller{4}
+\end{numbered}
+\begin{note}{A box}
+\begin{numbered}
+The first and the last thing in a box. \TNBfiller{2}
+\end{numbered}
+\end{note}
+\TNBfiller{2}
+\begin{tcolorbox}[breakable, colback=green!10, enlarge top by=5mm,
+  enlarge bottom by=8mm]
+There are 5\,mm above and 8\,mm below this box. \TNBfiller{2}
+\end{tcolorbox}
+\TNBfiller{2}
+\begin{tcolorbox}[breakable, colback=green!10, enlarge top by=-2mm,
+  enlarge bottom by=-2mm, title=Nearer]
+This box is 2\,mm nearer to the text above and below.
+\TNBfiller{2}
+\end{tcolorbox}
+\TNBfiller{2}
+\begin{tcolorbox}[breakable, colback=yellow!20]
+A box of the whole width. \TNBmargin{whole}
+\end{tcolorbox}
+\begin{tcolorbox}[breakable, colback=yellow!20, left skip=1cm,
+  right skip=5mm, title=Skips]
+\begin{tcolorbox}[breakable, colback=white, width=6cm, center,
+  title={In the center\TNBmargin{title}}]
+A box in the center of it. \TNBmargin{inside}
+\end{tcolorbox}
+\TNBshift{title}{inside}{0pt}
+There are 1\,cm on the left and 5\,mm on the right of this box.
+\TNBfiller{2}
+\TNBmargin{skip}
+\end{tcolorbox}
+\TNBshift{whole}{skip}{1cm}
+\begin{tcolorbox}[breakable, colback=yellow!20, width=5cm, center]
+A box in the center. \TNBmargin{center}
+\end{tcolorbox}
+\TNBshift{whole}{center}{(\linewidth-5cm)/2}
+\begin{tcolorbox}[breakable, colback=yellow!20, width=5cm, flush right]
+A box on the right. \TNBmargin{right}
+\tcblower
+Its lower part.
+\end{tcolorbox}
+\TNBshift{whole}{right}{\linewidth-5cm}
+\TNBfiller{2}
+\end{tcolorbox}
+\TNBvalue{tcb@cnt@numbered}{4}
+
+\begin{numbered}
+A box with a number that does not flow.
+\end{numbered}
+\TNBvalue{tcb@cnt@numbered}{5}
+
 \TNBchain{70pt}
 \TNBchain{85pt}
 \TNBchain{100pt}
@@ -225,5 +325,8 @@ Box 20, of one line, in box 21: four boxes end here.
 \TNBchain{130pt}
 \TNBchain{145pt}
 
-\TNBexpect{47}{10}
+\TNBlower{90pt}
+\TNBlower{120pt}
+
+\TNBexpect{61}{13}
 \end{document}
