@@ -16,10 +16,17 @@ together with the outer box, and its frame is open where the outer box
 is broken.
 </p>
 <p>
-The inner box can have a title and a lower part.  No new key is
-needed, the boxes are broken in one run, and no Lua code is used.
-With the tcbpagefootnote package (v1.4 or later), the footnotes of
-the boxes inside are put on the pages of their marks.
+The inner box can have a title and a lower part, and a counter and a
+label (<code>auto counter</code>, <code>\newtcbtheorem</code>).  What
+tcolorbox puts outside the frame is kept: a title of
+<code>attach boxed title to ...</code>, and the space of
+<code>enlarge top by</code>, <code>left skip</code>,
+<code>center</code> and the like.
+</p>
+<p>
+No new key is needed, the boxes are broken in one run, and no Lua code
+is used.  With the tcbpagefootnote package (v1.4 or later), the
+footnotes of the boxes inside are put on the pages of their marks.
 </p>
 <p>
 Supported formats/engines: <code>pdflatex</code>, <code>xelatex</code>,
